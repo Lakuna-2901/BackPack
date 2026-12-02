@@ -37,7 +37,6 @@ backpack:
   watchdog:
     tps: 17.5
     sleeping: 600
-    sleeping: 2400
     startup: "Plugin is now usable"
     shutdown:
       console: "Plugin was disable because the server tps is too low"

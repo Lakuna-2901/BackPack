@@ -19,6 +19,7 @@
 package de.fredie1104.projects.backpacks.listener;
 
 
+import de.fredie1104.projects.backpacks.BackPacks;
 import de.fredie1104.projects.backpacks.config.ConfigManager;
 import de.fredie1104.projects.backpacks.utils.Filtering;
 import de.fredie1104.projects.backpacks.utils.Groups;
@@ -32,20 +33,25 @@ import org.bukkit.event.block.Action;
 import org.bukkit.event.entity.PlayerDeathEvent;
 import org.bukkit.event.inventory.*;
 import org.bukkit.event.player.PlayerInteractEvent;
+import org.bukkit.event.player.PlayerQuitEvent;
 import org.bukkit.inventory.Inventory;
 import org.bukkit.inventory.ItemStack;
+import org.bukkit.inventory.EquipmentSlot;
 import org.bukkit.inventory.PlayerInventory;
 import org.bukkit.inventory.meta.BlockStateMeta;
 
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.Map;
 import java.util.Set;
+import java.util.UUID;
 
 public class ModifyShulker implements Listener {
 
     private final static int OFF_HAND_SLOT = 45;
     @Getter
     private static final Set<Player> openedShulkers = new HashSet<>();
+    private static final Map<UUID, Integer> openedOriginSlot = new HashMap<>();
     private static final Filtering forbidden = new Filtering();
 
     private void filteringInventory(Inventory inventory, Player player) {
@@ -103,11 +109,11 @@ public class ModifyShulker implements Listener {
             return;
         }
 
-        String localizedName = im.getLocalizedName();
+        String localizedName = im.hasLocalizedName() ? im.getLocalizedName() : "";
         String defaultName = ConfigManager.getString("backpack.name.shulker.default");
         String fallbackName = (localizedName.isEmpty()) ? defaultName : localizedName;
 
-        String displayName = designate(im.getDisplayName());
+        String displayName = im.hasDisplayName() ? designate(im.getDisplayName()) : "";
         String backpackName = (displayName.isEmpty()) ? fallbackName : displayName;
 
         ShulkerBox shulker = (ShulkerBox) im.getBlockState();
@@ -115,6 +121,8 @@ public class ModifyShulker implements Listener {
         inv.setContents(shulker.getInventory().getContents());
 
         openedShulkers.add(p);
+        int originSlot = (e.getHand() == EquipmentSlot.OFF_HAND) ? OFF_HAND_SLOT : p.getInventory().getHeldItemSlot();
+        openedOriginSlot.put(p.getUniqueId(), originSlot);
         p.openInventory(inv);
     }
 
@@ -126,16 +134,43 @@ public class ModifyShulker implements Listener {
             return;
         }
         openedShulkers.remove(p);
+        Integer originSlot = openedOriginSlot.remove(p.getUniqueId());
 
         PlayerInventory inv = p.getInventory();
-        boolean offHand = Groups.isShulker(inv.getItemInOffHand());
-        boolean mainHand = Groups.isShulker(inv.getItemInMainHand());
+        Inventory eventInventory = e.getInventory();
+        filteringInventory(eventInventory, p);
 
-        if (!offHand && !mainHand) {
+        // Write back to the shulker the backpack was opened from. Prefer the
+        // recorded origin slot, then the main hand, then the off hand.
+        ItemStack origin = null;
+        int slot = -1;
+        boolean useOffHand = false;
+
+        if (originSlot != null && originSlot != OFF_HAND_SLOT && Groups.isShulker(inv.getItem(originSlot))) {
+            origin = inv.getItem(originSlot);
+            slot = originSlot;
+        } else if (Groups.isShulker(inv.getItemInMainHand())) {
+            origin = inv.getItemInMainHand();
+            slot = inv.getHeldItemSlot();
+        } else if (Groups.isShulker(inv.getItemInOffHand())) {
+            origin = inv.getItemInOffHand();
+            useOffHand = true;
+        }
+
+        if (origin == null) {
+            // The shulker left the player's hands while the backpack was open
+            // (moved, dropped or cleared). Drop the contents at the player's
+            // feet instead of silently deleting them.
+            for (ItemStack item : eventInventory.getContents()) {
+                if (item != null) {
+                    p.getWorld().dropItemNaturally(p.getLocation(), item);
+                }
+            }
+            BackPacks.getInstance().getLogger().warning(
+                    "BackPack contents of " + p.getName() + " were dropped on the ground because the shulker box was no longer in their hands.");
             return;
         }
 
-        ItemStack origin = (mainHand) ? p.getInventory().getItemInMainHand() : p.getInventory().getItemInOffHand();
         BlockStateMeta bsm = (BlockStateMeta) origin.getItemMeta();
         if (bsm == null) {
             return;
@@ -143,17 +178,17 @@ public class ModifyShulker implements Listener {
 
         ShulkerBox box = (ShulkerBox) bsm.getBlockState();
 
-        Inventory eventInventory = e.getInventory();
-        filteringInventory(eventInventory, p);
-
         box.getInventory().setContents(eventInventory.getContents());
 
         bsm.setBlockState(box);
         box.update();
 
-        int slot = (mainHand) ? p.getInventory().getHeldItemSlot() : OFF_HAND_SLOT;
         origin.setItemMeta(bsm);
-        p.getInventory().setItem(slot, origin);
+        if (useOffHand) {
+            inv.setItemInOffHand(origin);
+        } else {
+            inv.setItem(slot, origin);
+        }
     }
 
     @EventHandler
@@ -266,6 +301,12 @@ public class ModifyShulker implements Listener {
         }
 
         e.setCancelled(true);
+    }
+
+    @EventHandler
+    public void onPlayerQuit(PlayerQuitEvent e) {
+        openedShulkers.remove(e.getPlayer());
+        openedOriginSlot.remove(e.getPlayer().getUniqueId());
     }
 
     @EventHandler

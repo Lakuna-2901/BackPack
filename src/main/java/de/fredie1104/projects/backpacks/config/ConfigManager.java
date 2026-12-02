@@ -44,7 +44,11 @@ public class ConfigManager {
         Set<String> keys = configurationSection.getKeys(false);
         HashMap<String, String> customNames = new HashMap<>();
         for (String key : keys) {
-            customNames.put(key, StringEscapeUtils.unescapeJava(configurationSection.getString(key)));
+            String raw = configurationSection.getString(key);
+            if (raw == null) {
+                continue;
+            }
+            customNames.put(key, StringEscapeUtils.unescapeJava(raw));
         }
 
         return customNames;
@@ -77,11 +81,15 @@ public class ConfigManager {
     }
 
     public static String getString(String path) {
-        return config.getString(path).replace("%nl%", "\n");
+        String value = config.getString(path);
+        return (value == null) ? "" : value.replace("%nl%", "\n");
     }
 
     public static Object get(String path) {
         Object value = config.get(path);
+        if (value == null) {
+            return null;
+        }
         if (value.getClass().equals(String.class)) {
             value = ((String) value).replace("%nl%", "\n");
         }

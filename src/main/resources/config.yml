@@ -1,7 +1,7 @@
 backpack:
   perm:
-    bypassForceFilter: "backpack.using.bypassForceFiltering"
-    bypassFitlering: "backpack.using.bypassForceFiltering"
+    bypassForceFilter: "backpack.using.bypassForceFilter"
+    bypassFiltering: "backpack.using.bypassFiltering"
   bypass:
     requiredGameMode:
       - "CREATIVE"
@@ -36,6 +36,7 @@ backpack:
       byMaterial: "Could not parse \"%s\" to material"
   watchdog:
     tps: 17.5
+    sleeping: 600
     sleeping: 2400
     startup: "Plugin is now usable"
     shutdown:

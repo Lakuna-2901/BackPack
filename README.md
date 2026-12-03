@@ -21,3 +21,17 @@ Build the project with Maven and move it into the plugin folder. The config.yml 
 ## Permissions
 * `backpacks.using.bypassFiltering` if true, it will bypass the direct filter option
 * `backpacks.using.bypassForceFilter` if true, it will don't check the shulker for illegal items
+
+---
+
+## Revival port — Paper 1.21.1
+
+This repository is an unofficial revival fork of [Skailys/BackPack](https://github.com/Skailys/BackPack). The original project is no longer maintained for current servers, so it has been ported to **Paper 1.21.1** (Java 21). All credit for the original plugin goes to its original author(s). The original license and copyright notices are preserved unchanged — see `LICENSE` in this repository (license: GPL-3.0).
+
+Current port version: **0.4-lakuna.3** — see [CHANGELOG.md](CHANGELOG.md) for the port's change history.
+
+What changed in the port:
+- Build updated to Paper API 1.21.1 (io.papermc.paper) and Java 21; Lombok updated; plugin.yml api-version set to 1.21.
+- Shulker-box contents are saved reliably on close, quit and disconnect; if the shulker item itself is gone, the contents are dropped at the player's feet with a warning instead of vanishing.
+- Config permission-name typo fixed (the bypass permission now works); watchdog interval adjusted.
+- 0.4-lakuna.3: removed a duplicate `sleeping` key in config.yml.
